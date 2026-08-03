@@ -14,12 +14,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
-import net.neoforged.neoforge.client.event.RenderTooltipEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
+import net.minecraftforge.client.event.RenderTooltipEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import squeek.appleskin.ModConfig;
 import squeek.appleskin.api.event.FoodValuesEvent;
 import squeek.appleskin.api.event.TooltipOverlayEvent;
@@ -32,7 +32,7 @@ public class TooltipOverlayHandler
 {
 	public static void init()
 	{
-		NeoForge.EVENT_BUS.register(new TooltipOverlayHandler());
+		MinecraftForge.EVENT_BUS.register(new TooltipOverlayHandler());
 	}
 
 	public static void register(RegisterClientTooltipComponentFactoriesEvent event)
@@ -123,7 +123,7 @@ public class TooltipOverlayHandler
 
 			// Notify everyone that we should render tooltip overlay
 			TooltipOverlayEvent.Render renderEvent = new TooltipOverlayEvent.Render(itemStack, x, y, guiGraphics, defaultFood, modifiedFood);
-			NeoForge.EVENT_BUS.post(renderEvent);
+			MinecraftForge.EVENT_BUS.post(renderEvent);
 			if (renderEvent.isCanceled())
 				return;
 
@@ -294,7 +294,7 @@ public class TooltipOverlayHandler
 
 		// Notify everyone that we should render tooltip overlay
 		TooltipOverlayEvent.Pre prerenderEvent = new TooltipOverlayEvent.Pre(hoveredStack, defaultFood, modifiedFood);
-		NeoForge.EVENT_BUS.post(prerenderEvent);
+		MinecraftForge.EVENT_BUS.post(prerenderEvent);
 		if (prerenderEvent.isCanceled())
 			return;
 

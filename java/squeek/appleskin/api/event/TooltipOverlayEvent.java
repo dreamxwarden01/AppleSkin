@@ -3,14 +3,20 @@ package squeek.appleskin.api.event;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.Event;
-import net.neoforged.bus.api.ICancellableEvent;
+import net.minecraftforge.eventbus.api.Cancelable;
+import net.minecraftforge.eventbus.api.Event;
 
-public class TooltipOverlayEvent extends Event implements ICancellableEvent
+/**
+ * See the note on {@link HUDOverlayEvent} about Forge's {@link Cancelable}
+ * annotation replacing NeoForge's {@code ICancellableEvent} interface.
+ */
+@Cancelable
+public class TooltipOverlayEvent extends Event
 {
 	/**
 	 * If cancelled, will stop all rendering from happening.
 	 */
+	@Cancelable
 	public static class Pre extends TooltipOverlayEvent
 	{
 		public Pre(ItemStack itemStack, FoodProperties defaultFood, FoodProperties modifiedFood)
@@ -23,6 +29,7 @@ public class TooltipOverlayEvent extends Event implements ICancellableEvent
 	 * If cancelled, will reserve space for the food values, but will not
 	 * render them.
 	 */
+	@Cancelable
 	public static class Render extends TooltipOverlayEvent
 	{
 		public Render(ItemStack itemStack, int x, int y, GuiGraphics guiGraphics, FoodProperties defaultFood, FoodProperties modifiedFood)

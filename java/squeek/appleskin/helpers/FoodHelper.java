@@ -1,5 +1,6 @@
 package squeek.appleskin.helpers;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -9,15 +10,25 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.common.MinecraftForge;
 import org.jetbrains.annotations.Nullable;
 import squeek.appleskin.api.event.FoodValuesEvent;
 
 public class FoodHelper
 {
+	// NeoForge's ItemStack#getFoodProperties(LivingEntity) is an IItemStackExtension
+	// method with no Forge counterpart, so this reads the vanilla data component
+	// directly. The per-entity variation NeoForge allowed is not available here;
+	// mods that want to alter displayed values can still use FoodValuesEvent.
+	@Nullable
+	private static FoodProperties getFoodComponent(ItemStack itemStack)
+	{
+		return itemStack.get(DataComponents.FOOD);
+	}
+
 	public static boolean isFood(ItemStack itemStack, Player player)
 	{
-		return itemStack.getFoodProperties(player) != null;
+		return getFoodComponent(itemStack) != null;
 	}
 
 	public static boolean canConsume(Player player, FoodProperties foodProperties)
@@ -32,7 +43,7 @@ public class FoodHelper
 	 */
 	public static FoodProperties getDefaultFoodValues(ItemStack itemStack, Player player)
 	{
-		var properties = itemStack.getFoodProperties(player);
+		var properties = getFoodComponent(itemStack);
 		return properties != null ? properties : EMPTY_FOOD_PROPERTIES;
 	}
 
@@ -60,7 +71,7 @@ public class FoodHelper
 		FoodProperties defaultFood = getDefaultFoodValues(itemStack, player);
 
 		FoodValuesEvent foodValuesEvent = new FoodValuesEvent(player, itemStack, defaultFood, defaultFood);
-		NeoForge.EVENT_BUS.post(foodValuesEvent);
+		MinecraftForge.EVENT_BUS.post(foodValuesEvent);
 
 		return new QueriedFoodResult(foodValuesEvent.defaultFoodProperties, foodValuesEvent.modifiedFoodProperties, itemStack);
 	}

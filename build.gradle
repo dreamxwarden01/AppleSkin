@@ -3,37 +3,18 @@ plugins {
 	id 'eclipse'
 	id 'idea'
 	id 'maven-publish'
-	id 'net.neoforged.gradle.userdev' version '7.0.142'
+	// ForgeGradle 7 is not published to the Forge maven and only tolerates a
+	// narrow Gradle 9.3-9.5 window, so this uses FG6, which is what the 1.21.1
+	// Forge mod ecosystem actually builds against.
+	id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
 }
 
+// Mojang ships Java 21 to end users in 1.20.5+, so this mod targets Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-// default run configurations.
-// these can be tweaked, removed, or duplicated as needed.
-runs {
-	// applies to all the run configs below
-	configureEach {
-		systemProperty 'forge.logging.markers', 'REGISTRIES'
-		systemProperty 'forge.logging.console.level', 'debug'
-		modSource project.sourceSets.main
-	}
-
-	client {
-		systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
-	}
-
-	server {
-		systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
-		programArgument '--nogui'
-	}
-
-	gameTestServer {
-		systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
-	}
-}
-
 group = project.maven_group
-archivesBaseName = project.archives_base_name
+// Gradle 9 removed the old Project.archivesBaseName property.
+base.archivesName = project.archives_base_name
 version = "mc" + project.minecraft_version + "-" + project.mod_version
 def semver_version = project.mod_version + "+mc" + project.minecraft_version
 
@@ -41,8 +22,39 @@ sourceSets.main.java.srcDirs += 'java'
 sourceSets.main.java.srcDirs += 'apis'
 sourceSets.main.resources.srcDirs += 'resources'
 
+minecraft {
+	mappings channel: project.mappings_channel, version: project.mappings_version
+
+	// default run configurations.
+	// these can be tweaked, removed, or duplicated as needed.
+	runs {
+		client {
+			workingDirectory project.file('run')
+			mods {
+				appleskin {
+					source sourceSets.main
+				}
+			}
+		}
+
+		server {
+			workingDirectory project.file('run')
+			mods {
+				appleskin {
+					source sourceSets.main
+				}
+			}
+		}
+	}
+}
+
 dependencies {
-	implementation "net.neoforged:neoforge:${neo_version}"
+	minecraft 'net.minecraftforge:forge:' + minecraft_version + '-' + forge_version
+}
+
+tasks.withType(JavaCompile).configureEach {
+	// Use the UTF-8 charset for Java compilation
+	options.encoding = 'UTF-8'
 }
 
 jar {
@@ -54,32 +66,33 @@ jar {
 			"Implementation-Title": project.name,
 			"Implementation-Version": semver_version,
 			"Implementation-Vendor" :"squeek",
-			"Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+			"Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+			// Forge does not read mixin configs from mods.toml - Mixin's own
+			// ModLauncher plugin scans jar manifests for this attribute.
+			"MixinConfigs": "appleskin.mixins.json"
 		])
 	}
 }
 
-task sourcesJar(type: Jar) {
+// Gradle 9 removed both the `task name(type: X)` DSL and the legacy `archives`
+// configuration, so these are registered lazily and wired straight into the
+// publication instead.
+def sourcesJar = tasks.register('sourcesJar', Jar) {
 	archiveClassifier.set("sources")
 	from sourceSets.main.allJava
 }
 
-task apiJar(type: Jar) {
+def apiJar = tasks.register('apiJar', Jar) {
 	archiveClassifier.set("api")
 	from sourceSets.main.output
 	include "squeek/appleskin/api/**"
-}
-
-artifacts {
-	archives sourcesJar
-	archives apiJar
 }
 
 publishing {
 	publications {
 		mavenJava(MavenPublication) {
 			groupId = group
-			artifactId = archivesBaseName
+			artifactId = project.archives_base_name
 
 			// add all the jars that should be included when publishing to maven
 			artifact(jar)

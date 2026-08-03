@@ -1,71 +1,118 @@
-<img src="https://www.ryanliptak.com/images/appleskin.png" width="32" /> [AppleSkin](https://minecraft.curseforge.com/projects/appleskin)
+<img src="https://www.ryanliptak.com/images/appleskin.png" width="32" /> AppleSkin — Forge 1.21.1 port
 ===========
 
-Minecraft mod that adds various food-related HUD improvements formerly provided by [AppleCore](https://github.com/squeek502/AppleCore) (basically, AppleCore without the core).
+An unofficial [Forge](https://files.minecraftforge.net/) port of
+[AppleSkin](https://github.com/squeek502/AppleSkin) for Minecraft 1.21.1.
+
+Upstream AppleSkin dropped Forge after 1.20.1 and ships only NeoForge and Fabric
+builds for 1.21.x. This branch exists because **OptiFine only runs on Forge**, so
+a Forge build is the only way to use AppleSkin alongside it.
+
+Ported from the upstream `1.21-neoforge` branch. AppleSkin is public domain
+([The Unlicense](LICENSE)), so this port carries no additional restrictions.
 
 ### Features
 
-* Adds food value information to tooltips:
+Unchanged from upstream:
 
-![](https://i.imgur.com/YksBaUx.png)
-
-* Adds a visualization of saturation and exhaustion to the HUD:
-
-![](https://i.imgur.com/tmImVqo.gif)
-
-* Adds a visualization of potential hunger/saturation restored while holding food:
-
-![](https://i.imgur.com/aHf1QxQ.gif)
-
-* Adds a visualization of potential health restored while holding food:
-
-![](https://i.imgur.com/jUOKFUl.gif)
-
+* Adds food value information to tooltips
+* Adds a visualization of saturation and exhaustion to the HUD
+* Adds a visualization of potential hunger/saturation restored while holding food
+* Adds a visualization of potential health restored while holding food
 * Adds hunger/saturation/exhaustion info to the debug overlay (F3)
-* Syncs the value of saturation and exhaustion to the client.
+* Syncs the value of saturation and exhaustion to the client
 
 ---
 
-### Building AppleSkin
-1. Clone the repository
-2. Open a command line and execute ```gradlew build```
+### Requirements
 
-Note: To give the build a version number, use ```gradlew build -Pversion=<version>``` instead (example: ```gradlew build -Pversion=1.0.0```).
+| | |
+|---|---|
+| Minecraft | 1.21.1 |
+| Forge | **52.0.26** |
+| Java | 21 |
+
+The Forge version is pinned in `gradle.properties` and **should not be bumped
+casually**. Two reasons:
+
+1. OptiFine builds declare compatibility against a specific Forge build, and the
+   whole point of this port is running alongside OptiFine.
+2. Forge 52.0.26 does not contain the GUI-layer API (`AddGuiOverlayLayersEvent`,
+   `ForgeLayeredDraw`) that later 52.x builds added. The HUD code here does not
+   use it, but the reverse also holds: do not assume APIs visible on the
+   MinecraftForge `1.21.1` GitHub branch exist in this build. Check the actual
+   jar, for example with `javap -p -cp <mapped forge jar> net.minecraft.client.gui.Gui`.
+
+---
+
+### Differences from the NeoForge build
+
+These are behavioural or API differences a user or a dependent mod may notice.
+
+**No in-game config screen.** NeoForge provides a generated `ConfigurationScreen`;
+Forge has no equivalent. Settings still work — edit
+`config/appleskin-client.toml`.
+
+**HUD overlays are driven by a Mixin.** The NeoForge build registers four GUI
+layers against `VanillaGuiLayers.PLAYER_HEALTH` / `FOOD_LEVEL` and reads icon
+offsets from NeoForge's patched `gui.leftHeight` / `gui.rightHeight`. None of
+that exists on Forge: the `net.minecraftforge.client.gui.overlay` package is
+absent from 52.0.26, and vanilla `Gui` has no left/right height fields at all.
+Instead, `squeek.appleskin.mixin.GuiMixin` injects into `Gui#renderHearts`,
+`Gui#renderFood` and `Gui#renderPlayerHealth`. Those vanilla methods receive the
+y coordinate they are about to draw at, which is exactly the offset the overlays
+need, so no layout is being reimplemented or guessed at.
+
+**Cancellable API events use Forge's annotation.** Forge's event bus expresses
+cancellability with `@Cancelable` rather than NeoForge's `ICancellableEvent`
+interface. Listener code is unaffected — `isCanceled()` / `setCanceled()` are
+identical — but the event classes are not binary-compatible with the NeoForge
+build, so a mod compiled against the NeoForge AppleSkin API will not work here.
+
+**Per-entity food properties are gone.** `FoodHelper` reads the vanilla
+`DataComponents.FOOD` component, because NeoForge's
+`ItemStack#getFoodProperties(LivingEntity)` is an `IItemStackExtension` method
+with no Forge counterpart. Mods that want to alter displayed values can still do
+so through `FoodValuesEvent`.
+
+---
+
+### Building
+
+1. Clone the repository
+2. Run `gradlew build`
+
+The jar lands in `build/libs/`.
+
+To give the build a version number, use `gradlew build -Pversion=<version>`
+instead (example: `gradlew build -Pversion=1.0.0`).
+
+Toolchain notes, since this is easy to get wrong:
+
+* This uses **ForgeGradle 6** with the **Gradle 8.12** wrapper.
+* Do not switch to ForgeGradle 7. It is not published to the Forge maven at all
+  (`ForgeGradle/maven-metadata.xml` tops out at 6.0.54), it requires Gradle
+  >= 9.3.0, and it then fails on Gradle 9.6.1 with
+  `JvmVendorSpec does not have member field IBM_SEMERU`.
 
 ---
 
 ### For Mod Developers
 
-> Note: These instructions are NeoForge-specific. For Fabric, see the instructions in the relevant `-fabric` branch.
+> Note: These instructions are Forge-specific, and this is an unofficial port.
+> For NeoForge or Fabric, use upstream AppleSkin and see the relevant branch there.
 
-If followed, the directions below will make it so that your mod's Maven dependencies won't include AppleSkin at all, and your mod will load fine with or without AppleSkin installed.
+This port is not published to a Maven repository. To compile against its API,
+build it locally and depend on the generated `:api` jar, or just copy the
+`squeek.appleskin.api.event` package into your own project.
 
-To compile against the AppleSkin API, include the following in your `build.gradle`:
-
-```groovy
-repositories {
-	maven { url "https://maven.ryanliptak.com/" }
-}
-```
-
-and add this to your `dependencies` block:
-
-```groovy
-compileOnly fg.deobf("squeek.appleskin:appleskin-neoforge:<version>:api")
-```
-
-where `<version>` is replaced by the appropriate version found here:
-
-https://maven.ryanliptak.com/squeek/appleskin/appleskin-neoforge
-
-Once you're compiling against the AppleSkin API, you can create an event handler and only register it when `appleskin` is loaded. Here's an example implementation:
-
-In your `@Mod` annotated class:
+Once you are compiling against the AppleSkin API, create an event handler and
+only register it when `appleskin` is loaded. In your `@Mod` annotated class:
 
 ```java
 private void clientInit(final FMLClientSetupEvent event) {
     if (ModList.get().isLoaded("appleskin")) {
-        NeoForge.EVENT_BUS.register(new AppleSkinEventHandler());
+        MinecraftForge.EVENT_BUS.register(new AppleSkinEventHandler());
     }
 }
 ```
@@ -85,14 +132,5 @@ public class AppleSkinEventHandler
 }
 ```
 
-(see the `squeek.appleskin.api.event` package for all the possible events that can be registered)
-
----
-
-Note: if you want to test with the full AppleSkin mod in your development environment, you can also add the following to your `dependencies`:
-
-```groovy
-runtimeOnly fg.deobf("squeek.appleskin:appleskin-neoforge:<version>")
-```
-
-while replacing `<version>` as mentioned above.
+(see the `squeek.appleskin.api.event` package for all the possible events that
+can be registered)

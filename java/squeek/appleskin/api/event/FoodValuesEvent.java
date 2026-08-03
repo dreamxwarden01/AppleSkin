@@ -3,7 +3,7 @@ package squeek.appleskin.api.event;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.Event;
+import net.minecraftforge.eventbus.api.Event;
 
 /**
  * Can be used to customize the displayed hunger/saturation values of foods.

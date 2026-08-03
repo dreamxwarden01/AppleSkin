@@ -1,15 +1,16 @@
 package squeek.appleskin.network;
 
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.network.Channel;
+import net.minecraftforge.network.ChannelBuilder;
+import net.minecraftforge.network.PacketDistributor;
 import squeek.appleskin.ModInfo;
 
 import java.util.HashMap;
@@ -18,18 +19,27 @@ import java.util.UUID;
 
 public class SyncHandler
 {
-	private static final String PROTOCOL_VERSION = "1.0.0";
+	// Forge's channel versions are ints, unlike NeoForge's version strings.
+	private static final int PROTOCOL_VERSION = 1;
 
-	public static void register(final RegisterPayloadHandlersEvent event)
+	private static Channel<CustomPacketPayload> CHANNEL;
+
+	public static void register()
 	{
-		final PayloadRegistrar registrar = event.registrar(ModInfo.MODID)
-			.versioned(PROTOCOL_VERSION)
-			.optional();
+		CHANNEL = ChannelBuilder
+			.named(ResourceLocation.fromNamespaceAndPath(ModInfo.MODID, "sync"))
+			.networkProtocolVersion(PROTOCOL_VERSION)
+			// Optional, so an AppleSkin client can still join servers without it.
+			// The HUD then just falls back to vanilla's coarser saturation data.
+			.optional()
+			.payloadChannel()
+			.play()
+			.clientbound()
+			.addMain(MessageExhaustionSync.TYPE, MessageExhaustionSync.CODEC, MessageExhaustionSync::handle)
+			.addMain(MessageSaturationSync.TYPE, MessageSaturationSync.CODEC, MessageSaturationSync::handle)
+			.build();
 
-		registrar.playToClient(MessageExhaustionSync.TYPE, MessageExhaustionSync.CODEC, MessageExhaustionSync::handle);
-		registrar.playToClient(MessageSaturationSync.TYPE, MessageSaturationSync.CODEC, MessageSaturationSync::handle);
-
-		NeoForge.EVENT_BUS.register(new SyncHandler());
+		MinecraftForge.EVENT_BUS.register(new SyncHandler());
 	}
 
 	/*
@@ -40,12 +50,12 @@ public class SyncHandler
 	private static final Map<UUID, Float> lastExhaustionLevels = new HashMap<>();
 
 	@SubscribeEvent
-	public void onLivingTickEvent(EntityTickEvent.Pre event)
+	public void onPlayerTickEvent(TickEvent.PlayerTickEvent.Pre event)
 	{
-		if (!(event.getEntity() instanceof ServerPlayer))
+		if (!(event.player instanceof ServerPlayer))
 			return;
 
-		ServerPlayer player = (ServerPlayer) event.getEntity();
+		ServerPlayer player = (ServerPlayer) event.player;
 		Float lastSaturationLevel = lastSaturationLevels.get(player.getUUID());
 		Float lastExhaustionLevel = lastExhaustionLevels.get(player.getUUID());
 
@@ -77,11 +87,12 @@ public class SyncHandler
 
 	private static void sendOptionalPayloadToPlayer(ServerPlayer player, CustomPacketPayload payload)
 	{
-		// Need to actually check this here since NetworkRegister.checkPacket will throw UnsupportedOperationException
-		// if hasChannel is false. It seems like PayloadRegistrar.optional() would be relevant for this use case,
-		// but apparently not. It's unclear what PayloadRegistrar.optional() is actually meant to do.
-		if (!player.connection.hasChannel(payload.type().id())) return;
-		PacketDistributor.sendToPlayer(player, payload);
+		// The channel being optional means the receiver may not have it at all,
+		// and sending into a channel the remote does not know about is an error,
+		// so check for it explicitly first.
+		if (!CHANNEL.isRemotePresent(player.connection.getConnection()))
+			return;
+		CHANNEL.send(payload, PacketDistributor.PLAYER.with(player));
 	}
 
 	private static void sendOptionalPayloadToAllPlayers(MinecraftServer server, CustomPacketPayload payload)

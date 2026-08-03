@@ -1,16 +1,12 @@
 package squeek.appleskin;
 
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import squeek.appleskin.client.DebugInfoHandler;
@@ -23,45 +19,44 @@ public class AppleSkin
 {
 	public static Logger Log = LogManager.getLogger(ModInfo.MODID);
 
-	public AppleSkin(IEventBus modEventBus, ModContainer container)
+	// Forge's FMLModContainer only injects FMLJavaModLoadingContext (or nothing)
+	// into a mod constructor - it has no equivalent of NeoForge's
+	// (IEventBus, ModContainer) form.
+	public AppleSkin(FMLJavaModLoadingContext context)
 	{
-		modEventBus.addListener(this::onRegisterPayloadHandler);
+		IEventBus modEventBus = context.getModEventBus();
+
 		if (FMLEnvironment.dist.isClient())
 		{
 			modEventBus.addListener(this::preInitClient);
-			modEventBus.addListener(this::onRegisterHudHandler);
 			modEventBus.addListener(this::onRegisterClientTooltipComponentFactories);
 		}
-		container.registerConfig(
-			net.neoforged.fml.config.ModConfig.Type.CLIENT,
+
+		context.registerConfig(
+			net.minecraftforge.fml.config.ModConfig.Type.CLIENT,
 			ModConfig.SPEC
 		);
-		if (FMLEnvironment.dist.isClient())
-		{
-			container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
-		}
+
+		// Forge builds network channels eagerly during mod construction rather
+		// than from a registration event like NeoForge does.
+		SyncHandler.register();
+
+		// Note: unlike the NeoForge build, no config screen is registered here.
+		// Forge ships no equivalent of NeoForge's generated ConfigurationScreen,
+		// so settings are changed by editing config/appleskin-client.toml.
 	}
 
 	private void preInitClient(final FMLClientSetupEvent event)
 	{
 		DebugInfoHandler.init();
 		TooltipOverlayHandler.init();
+		// The HUD overlays themselves are invoked from GuiMixin; this only wires up
+		// the client tick listener that drives the flashing animation.
+		HUDOverlayHandler.init();
 	}
 
 	private void onRegisterClientTooltipComponentFactories(RegisterClientTooltipComponentFactoriesEvent event)
 	{
 		TooltipOverlayHandler.register(event);
-	}
-
-	@SubscribeEvent
-	private void onRegisterPayloadHandler(final RegisterPayloadHandlersEvent event)
-	{
-		SyncHandler.register(event);
-	}
-
-	@SubscribeEvent
-	private void onRegisterHudHandler(final RegisterGuiLayersEvent event)
-	{
-		HUDOverlayHandler.register(event);
 	}
 }

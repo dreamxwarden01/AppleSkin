@@ -2,11 +2,11 @@ package squeek.appleskin.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.food.FoodData;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import squeek.appleskin.ModConfig;
 import squeek.appleskin.helpers.HungerHelper;
 
@@ -21,12 +21,18 @@ public class DebugInfoHandler
 
 	public static void init()
 	{
-		NeoForge.EVENT_BUS.register(new DebugInfoHandler());
+		MinecraftForge.EVENT_BUS.register(new DebugInfoHandler());
 	}
 
 	@SubscribeEvent
 	public void onTextRender(CustomizeGuiOverlayEvent.DebugText textEvent)
 	{
+		// Forge fires this once per side with a single text list, where NeoForge
+		// fires it once with separate getLeft()/getRight() lists. AppleSkin only
+		// ever wrote to the left column.
+		if (textEvent.getSide() != CustomizeGuiOverlayEvent.DebugText.Side.Left)
+			return;
+
 		if (!ModConfig.SHOW_FOOD_DEBUG_INFO.get())
 			return;
 
@@ -38,6 +44,6 @@ public class DebugInfoHandler
 		FoodData stats = mc.player.getFoodData();
 		float curExhaustion = stats.getExhaustionLevel();
 		float maxExhaustion = HungerHelper.getMaxExhaustion(mc.player);
-		textEvent.getLeft().add("hunger: " + stats.getFoodLevel() + ", sat: " + saturationDF.format(stats.getSaturationLevel()) + ", exh: " + exhaustionValDF.format(curExhaustion) + "/" + exhaustionMaxDF.format(maxExhaustion));
+		textEvent.getText().add("hunger: " + stats.getFoodLevel() + ", sat: " + saturationDF.format(stats.getSaturationLevel()) + ", exh: " + exhaustionValDF.format(curExhaustion) + "/" + exhaustionMaxDF.format(maxExhaustion));
 	}
 }

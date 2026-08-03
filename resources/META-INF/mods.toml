@@ -1,0 +1,32 @@
+modLoader="javafml"
+loaderVersion="[52,)"
+issueTrackerURL="https://github.com/squeek502/AppleSkin"
+license="The Unlicense"
+
+[[mods]]
+modId="appleskin"
+version="${file.jarVersion}"
+displayName="AppleSkin"
+#updateJSONURL=""
+displayURL="https://github.com/squeek502/AppleSkin"
+logoFile="appleskin.png"
+authors="squeek"
+description="Adds various food-related HUD improvements"
+# The saturation/exhaustion sync channel is registered as optional, so a client
+# running AppleSkin can still join servers that do not have it. Without this,
+# Forge's version handshake would mark those servers as incompatible.
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.appleskin]]
+    modId="forge"
+    mandatory=true
+    versionRange="[52,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.appleskin]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.21.1,1.21.2)"
+    ordering="NONE"
+    side="BOTH"

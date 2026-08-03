@@ -5,7 +5,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.minecraftforge.event.network.CustomPayloadEvent;
 import squeek.appleskin.ModInfo;
 
 public record MessageSaturationSync(float saturationLevel) implements CustomPacketPayload
@@ -24,10 +24,10 @@ public record MessageSaturationSync(float saturationLevel) implements CustomPack
 		return TYPE;
 	}
 
-	public static void handle(final MessageSaturationSync message, final IPayloadContext ctx)
+	// Registered via PayloadFlow#addMain, so this already runs on the main client
+	// thread and the packet is marked handled for us.
+	public static void handle(final MessageSaturationSync message, final CustomPayloadEvent.Context ctx)
 	{
-		ctx.enqueueWork(() -> {
-			ctx.player().getFoodData().setSaturation(message.saturationLevel());
-		});
+		ClientPayloadHandler.setSaturation(message.saturationLevel());
 	}
 }
